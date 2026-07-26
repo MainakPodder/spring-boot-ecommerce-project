@@ -8,7 +8,7 @@ public class 	SpringBootEcommerceProjectApplication {
 
 	public static void main(String[] args) {
 		SpringApplication.run(SpringBootEcommerceProjectApplication.class, args);
-		System.out.println("Exit...!");
+		System.out.println("Done...!");
 	}
 
 }
