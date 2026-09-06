@@ -13,9 +13,7 @@ import com.ecommerce.project.security.response.MessageResponse;
 import com.ecommerce.project.security.services.UserDetailsImpl;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.RequestEntity;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -33,24 +31,26 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/auth")
 public class AuthController {
     @Autowired
-    AuthenticationManager authenticationManager;
+    AuthenticationManager authenticationManager; // helps check username + password
 
     @Autowired
-    JwtUtils jwtUtils;
+    JwtUtils jwtUtils; // makes JWT token
 
     @Autowired
-    UserRepository userRepository;
+    UserRepository userRepository; // talks to user table in DB
 
     @Autowired
-    PasswordEncoder passwordEncoder;
+    PasswordEncoder passwordEncoder; // encodes password safely
 
     @Autowired
-    RoleRepository roleRepository;
+    RoleRepository roleRepository; // talks to role table in DB
 
+    // ---------------- LOGIN ----------------
     @PostMapping("/signin")
     public ResponseEntity<?> authenticateUser(@RequestBody LoginRequestDto loginRequest) {
         Authentication authentication;
         try {
+            // check username + password
             authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
                             loginRequest.getUsername(),
@@ -59,52 +59,69 @@ public class AuthController {
             );
 
         } catch (AuthenticationException e) {
+            // if wrong username/password → send error
             Map<String, Object> errorBody = new HashMap<>();
             errorBody.put("message", "Bad credentials");
             errorBody.put("status", false);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorBody);
         }
+
+        // save login info in security context
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
+        // get user details
         UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
 
-        String jwt = jwtUtils.generateJwtTokenFromUsername(userDetails);
+        // make JWT token
+        ResponseCookie jwtCookie = jwtUtils.generateJwtCookie(userDetails);
 
+        // get roles of user
         List<String> roles = userDetails.getAuthorities().stream()
                 .map(item -> item.getAuthority())
                 .collect(Collectors.toList());
 
-        LoginResponseDto response = new LoginResponseDto(userDetails.getId(), jwt, userDetails.getUsername(), roles);
-        return new ResponseEntity<>(response, HttpStatus.OK);
+        // send back login response
+        LoginResponseDto response = new LoginResponseDto(userDetails.getId(), jwtCookie.toString(), userDetails.getUsername(), roles);
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE,
+                jwtCookie.toString())
+                .body(response);
     }
 
+    // ---------------- SIGNUP ----------------
     @PostMapping("/signup")
     public ResponseEntity<?> registerUser(@Valid @RequestBody SignupRequest signupRequest) {
+        // check if username already exists
         if (userRepository.existsByUsername(signupRequest.getUsername())) {
             return ResponseEntity
                     .badRequest()
                     .body(new MessageResponse("Error: Username is already taken!"));
         }
+
+        // check if email already exists
         if (userRepository.existsByEmail(signupRequest.getEmail())) {
             return ResponseEntity
                     .badRequest()
                     .body(new MessageResponse("Error: Email is already taken!"));
         }
 
+        // create new user with encoded password
         User user = new User(
                 signupRequest.getUsername(),
                 signupRequest.getEmail(),
                 passwordEncoder.encode(signupRequest.getPassword())
         );
 
+        // get roles from request
         Set<String> strRoles = signupRequest.getRole();
         Set<Role> roles = new HashSet<>();
 
+        // if no role given → default USER
         if (strRoles == null) {
             Role userRole = roleRepository.findByRoleName(Roles.ROLE_USER)
                     .orElseThrow(() -> new RuntimeException("Error: Role is not found."));
             roles.add(userRole);
         }else {
+            // if role given → check and assign
             strRoles.forEach(role -> {
                 switch (role) {
                     case "admin":
@@ -124,8 +141,14 @@ public class AuthController {
                 }
             });
         }
+
+        // set roles to user
         user.setRole(roles);
+
+        // save user in DB
         userRepository.save(user);
+
+        // send success message
         return ResponseEntity.ok(new MessageResponse("User registered successfully!"));
     }
 }

@@ -54,8 +54,7 @@ public class User {
     // CascadeType.MERGE → Updates roles when updating a user.
     @Getter
     @Setter
-    @ManyToMany(fetch = FetchType.EAGER,
-            cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+    @ManyToMany(fetch = FetchType.EAGER) // ,cascade = {CascadeType.PERSIST, CascadeType.MERGE}
     @JoinTable(
             name = "user_role", // Acts as a junction table to store associations. | Contains user_id and role_id.
             joinColumns = @JoinColumn(name = "user_id"),
