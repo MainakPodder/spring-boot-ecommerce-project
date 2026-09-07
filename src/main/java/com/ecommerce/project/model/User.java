@@ -84,4 +84,8 @@ public class User {
             inverseJoinColumns = @JoinColumn(name = "address_id") // address_id → Links to Address.
     )
     private List<Address> addresses = new ArrayList<>();
+
+    @ToString.Exclude
+    @OneToOne(mappedBy = "user", cascade = {CascadeType.ALL}, orphanRemoval = true)
+    private Cart cart;
 }
