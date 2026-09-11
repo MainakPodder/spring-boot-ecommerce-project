@@ -77,6 +77,7 @@ public class WebSecurityConfig { // When the application starts, WebSecurityConf
 //                        .requestMatchers("/api/admin/**").permitAll() // ⚠️ dev only
                         .requestMatchers("/api/test/**").permitAll() // ⚠️ dev only
                         .requestMatchers("/images/**").permitAll() // ⚠️ dev only
+                        .requestMatchers("/api/cart/**").permitAll()
                         .anyRequest().authenticated()
                 );
 
