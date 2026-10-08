@@ -2,10 +2,13 @@ package com.ecommerce.project.service;
 
 import com.ecommerce.project.exceptions.APIException;
 import com.ecommerce.project.exceptions.ResourceNotFoundException;
+import com.ecommerce.project.model.Cart;
 import com.ecommerce.project.model.Category;
 import com.ecommerce.project.model.Product;
+import com.ecommerce.project.payload.CartDTO;
 import com.ecommerce.project.payload.ProductDTO;
 import com.ecommerce.project.payload.ProductResponse;
+import com.ecommerce.project.repositories.CartRepository;
 import com.ecommerce.project.repositories.CategoryRepository;
 import com.ecommerce.project.repositories.ProductRepository;
 import org.modelmapper.ModelMapper;
@@ -23,6 +26,11 @@ import java.util.List;
 
 @Service
 public class ProductServiceImpl implements ProductService {
+    @Autowired
+    CartRepository cartRepository;
+
+    @Autowired
+    CartService cartService;
 
     @Autowired
     ProductRepository productRepository;
@@ -178,20 +186,43 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public ProductDTO updateProduct(Long productId, ProductDTO productDTO) {
+        // Fetch product from DB by ID
         Product productFromDB = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "productId", productId));
 
+        // Map incoming DTO → Product object
         Product product = modelMapper.map(productDTO, Product.class);
 
+        // Update product fields
         productFromDB.setProductName(product.getProductName());
         productFromDB.setDescription(product.getDescription());
         productFromDB.setQuantity(product.getQuantity());
         productFromDB.setPrice(product.getPrice());
         productFromDB.setDiscount(product.getDiscount());
+
+        // Recalculate special price = price - (discount%)
         productFromDB.setSpecialPrice(product.getPrice() - ((product.getDiscount() * 0.01) * product.getPrice()));
 
+        // Save updated product back to DB
         Product savedProduct = productRepository.save(productFromDB);
 
+        // Find all carts that contain this product
+        List<Cart> carts = cartRepository.findCartsByProductId(productId);
+
+        // Convert each cart → CartDTO + attach product list
+        List<CartDTO> cartDTOS = carts.stream().map(cart -> {
+            // For each cart, I map it into a CartDTO and attach the updated product list.
+            CartDTO cartDTO = modelMapper.map(cart, CartDTO.class);
+            List<ProductDTO> products = cart.getCartItems().stream()
+                     .map(cartItem -> modelMapper.map(cartItem.getProduct(), ProductDTO.class))
+                     .toList();
+            cartDTO.setProducts(products);
+            return cartDTO;
+         }).toList();
+
+        cartDTOS.forEach(cart -> cartService.updateProductInCarts(cart.getCartId(), productId));
+
+        // Return updated product as DTO
         return modelMapper.map(savedProduct, ProductDTO.class);
     }
 
@@ -199,6 +230,11 @@ public class ProductServiceImpl implements ProductService {
     public ProductDTO deleteProduct(Long productId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", "id", productId));
+
+        // Find all carts that contain this product
+        List<Cart> carts = cartRepository.findCartsByProductId(productId);
+
+        carts.forEach(cart -> cartService.deleteProductFromCart(cart.getCartId(), productId));
 
         productRepository.delete(product);
 
