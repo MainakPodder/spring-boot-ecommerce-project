@@ -74,15 +74,7 @@ public class User {
     @ToString.Exclude
     private Set<Product> products;
 
-    // User entity is the owner of the relationship
-    // CascadeType.PERSIST → Saves addresses when saving a user.
-    // CascadeType.MERGE → Updates addresses when updating a user.
-    @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
-    @JoinTable(
-            name = "user_address", // Managed via a join table: user_address.
-            joinColumns = @JoinColumn(name = "user_id"), // user_id → Links to User.
-            inverseJoinColumns = @JoinColumn(name = "address_id") // address_id → Links to Address.
-    )
+    @OneToMany(mappedBy = "user", cascade = {CascadeType.PERSIST, CascadeType.MERGE}, orphanRemoval = true)
     private List<Address> addresses = new ArrayList<>();
 
     @ToString.Exclude

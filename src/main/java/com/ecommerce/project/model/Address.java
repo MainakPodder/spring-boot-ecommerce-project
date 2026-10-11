@@ -43,7 +43,7 @@ public class Address {
     private String country;
 
     @NotBlank
-    @Size(min = 6, message = "Pin code must be at least 6 characters")
+    @Size(min = 5, message = "Pin code must be at least 5 characters")
     private String pinCode;
 
     public Address(String street, String buildingName, String city, String state, String country, String pinCode) {
@@ -55,9 +55,7 @@ public class Address {
         this.pinCode = pinCode;
     }
 
-    // User entity is the owner of the relationship.
-    // mappedBy in Address ensures bidirectional mapping.
-    @ManyToMany(mappedBy = "addresses")
-    @ToString.Exclude
-    private List<User> users = new ArrayList<>();
+    @ManyToOne
+    @JoinColumn(name = "user_id")
+    private User user;
 }
